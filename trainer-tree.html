@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тренажёр дебютов — Шахматы в Закамске</title>
+  <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #14181c;
+      color: #e8e8e8;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 16px;
+      width: 100%;
+    }
+
+    .board-area {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .player-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 12px;
+      background: #1f242b;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .player-bar .name { font-weight: 600; color: #e8e8e8; }
+    .player-bar .side { color: #8a9b98; font-size: 12px; }
+
+    #board {
+      border-radius: 4px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+
+    #board .white-1e1d7 { background-color: #EBECD0 !important; }
+    #board .black-3c85d { background-color: #779556 !important; }
+    #board .square-55d63 { border: none !important; }
+
+    .controls {
+      width: 340px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel {
+      background: #1f242b;
+      border: 1px solid #2e3640;
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    h1 { font-size: 17px; margin: 0; color: #c9a227; text-align: center; }
+
+    label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #c9a227;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .mode-switch { display: flex; gap: 8px; }
+
+    .mode-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      background: #14181c;
+      color: #8a9b98;
+      border: 2px solid #2e3640;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: #c9a227;
+      color: #1b2a27;
+      border-color: #c9a227;
+    }
+
+    select {
+      width: 100%;
+      padding: 10px;
+      background: #14181c;
+      color: #fff;
+      border: 1px solid #2e3640;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+
+    button {
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      background: #c9a227;
+      color: #1b2a27;
+      border: none;
+      font-weight: 700;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: #e0c05a; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    textarea {
+      width: 100%;
+      min-height: 70px;
+      background: #14181c;
+      color: #fff;
+      border: 1px solid #2e3640;
+      border-radius: 6px;
+      padding: 8px;
+      font-family: "Consolas", monospace;
+      font-size: 12px;
+      resize: vertical;
+      margin-bottom: 8px;
+    }
+
+    #status {
+      font-size: 14px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: #14181c;
+      color: #e8e8e8;
+      min-height: 22px;
+    }
+
+    #status.error { color: #ff6b6b; }
+    #status.success { color: #6bcf7f; }
+    #status.info { color: #e0c05a; }
+
+    #movesHistory {
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      color: #b9b3a6;
+      word-break: break-word;
+      line-height: 1.5;
+      min-height: 22px;
+    }
+
+    @media (max-width: 1000px) {
+      .app { flex-direction: column; align-items: center; padding: 8px; gap: 8px; }
+      .controls { width: 100%; max-width: 520px; }
+      .board-area { width: 100%; align-items: center; }
+      .player-bar { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="board-area">
+      <div class="player-bar">
+        <span class="name">Соперник (программа)</span>
+        <span class="side" id="topSide">чёрные</span>
+      </div>
+      <div id="board"></div>
+      <div class="player-bar">
+        <span class="name">Вы</span>
+        <span class="side" id="bottomSide">белые</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="panel">
+        <h1>♞ Тренажёр дебютов</h1>
+      </div>
+      <div class="panel">
+        <label>Режим</label>
+        <div class="mode-switch">
+          <button id="modeWhite" class="mode-btn active">♔ За белых</button>
+          <button id="modeBlack" class="mode-btn">♚ За чёрных</button>
+        </div>
+      </div>
+      <div class="panel">
+        <label>Глава</label>
+        <select id="chapterSelect" disabled>
+          <option value="">— сначала постройте дерево —</option>
+        </select>
+        <button id="restartBtn">Начать заново</button>
+      </div>
+      <div class="panel">
+        <label>Ходы</label>
+        <div id="movesHistory">—</div>
+      </div>
+      <div class="panel">
+        <div id="status">Вставьте PGN и нажмите «Построить дерево».</div>
+      </div>
+      <div class="panel">
+        <label>PGN <span id="modeHint" style="text-transform:none;font-size:11px;color:#8a9b98;">(за белых)</span></label>
+        <textarea id="pgnInput" placeholder="Вставьте PGN студии"></textarea>
+        <button id="parseBtn">Построить дерево</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="openings.js"></script>
+  <script>
+    let board = null;
+    let game = new Chess();
+    let chaptersWhite = [];
+    let chaptersBlack = [];
+    let currentMode = 'white';
+    let selectedChapterIndex = 0;
+    let currentTree = null;
+    let currentNode = null;
+
+    // ============ РАЗМЕР ДОСКИ ============
+    function getBoardSize() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      if (vw <= 1000) {
+        return Math.max(260, Math.floor(Math.min(vw - 16, vh - 100)));
+      }
+
+      const panelW = 340;
+      const gapsPadding = 60;
+      const availW = vw - panelW - gapsPadding;
+      const availH = vh - 100;
+
+      return Math.max(360, Math.floor(Math.min(availW, availH, 1000)));
+    }
+
+    function createBoard() {
+      const size = getBoardSize();
+
+      if (board) {
+        try { board.destroy(); } catch (e) {}
+        board = null;
+      }
+
+      const boardEl = document.getElementById('board');
+      boardEl.innerHTML = '';
+      boardEl.style.width = size + 'px';
+      boardEl.style.height = size + 'px';
+
+      board = Chessboard('board', {
+        width: size,
+        position: game ? game.fen() : 'start',
+        draggable: true,
+        onDragStart: onDragStart,
+        onDrop: onDrop,
+        pieceTheme: 'https://lichess1.org/assets/piece/cburnett/{piece}.svg',
+        showNotation: true,
+        // Плавная анимация только для ходов соперника (см. board.position(..., true/false))
+        moveSpeed: 200,
+        snapbackSpeed: 100,
+        snapSpeed: 50
+      });
+
+      if (currentTree) {
+        board.orientation(currentMode === 'white' ? 'white' : 'black');
+      }
+    }
+
+    // ============ PARSER ============
+    function parsePgn(pgnText) {
+      const chapterTexts = pgnText.split(/(?=\[Event )/).filter(t => t.trim());
+      const chapters = [];
+
+      for (const text of chapterTexts) {
+        const nameMatch = text.match(/\[ChapterName "([^"]+)"\]/) || text.match(/\[Event "([^"]+)"\]/);
+        const name = nameMatch ? nameMatch[1] : 'Без названия';
+
+        let movesText = text.replace(/\[[^\]]+\]\s*/g, '');
+        movesText = movesText.replace(/\{[^}]*\}/g, ' ');
+        movesText = movesText.replace(/\[%[^\]]*\]/g, ' ');
+        movesText = movesText.replace(/\$\d+/g, ' ');
+        movesText = movesText.replace(/\d+\.+/g, ' ');
+        movesText = movesText.replace(/\.\.\./g, ' ');
+
+        const tokens = movesText.split(/\s+/).filter(t => t);
+        const root = { move: null, fen: new Chess().fen(), children: [], parent: null };
+        let curNode = root;
+        let curFen = root.fen;
+        const stack = [];
+
+        for (let i = 0; i < tokens.length; i++) {
+          const token = tokens[i];
+
+          if (token === '(') {
+            const parent = curNode.parent;
+            if (parent === null || parent.parent === null) {
+              let depth = 1;
+              i++;
+              while (i < tokens.length && depth > 0) {
+                if (tokens[i] === '(') depth++;
+                else if (tokens[i] === ')') depth--;
+                i++;
+              }
+              i--;
+              continue;
+            }
+            stack.push({ node: curNode, fen: curFen });
+            curNode = parent;
+            curFen = parent.fen;
+            continue;
+          }
+
+          if (token === ')') {
+            const saved = stack.pop();
+            if (saved) { curNode = saved.node; curFen = saved.fen; }
+            continue;
+          }
+
+          let t = token.replace(/[!?+#]+$/, '');
+          if (!t || t === 'e.p.') continue;
+
+          const chess = new Chess(curFen);
+          let move;
+          try { move = chess.move(t); } catch (e) { continue; }
+          if (!move) continue;
+
+          const existing = curNode.children.find(c => c.move === move.san);
+          if (existing) {
+            curNode = existing;
+            curFen = existing.fen;
+          } else {
+            const newNode = { move: move.san, fen: chess.fen(), children: [], parent: curNode };
+            curNode.children.push(newNode);
+            curNode = newNode;
+            curFen = newNode.fen;
+          }
+        }
+
+        chapters.push({ name, tree: root });
+      }
+      return chapters;
+    }
+
+    // ============ GAME LOGIC ============
+    function setStatus(text, type) {
+      const el = document.getElementById('status');
+      el.textContent = text;
+      el.className = type || '';
+    }
+
+    function updateMovesHistory() {
+      const history = game.history();
+      const parts = [];
+      for (let i = 0; i < history.length; i++) {
+        if (i % 2 === 0) parts.push((Math.floor(i / 2) + 1) + '. ' + history[i]);
+        else parts.push(history[i]);
+      }
+      document.getElementById('movesHistory').textContent = parts.join(' ') || '—';
+    }
+
+    function getChapters() {
+      return currentMode === 'white' ? chaptersWhite : chaptersBlack;
+    }
+
+    function updateChapterSelect() {
+      const sel = document.getElementById('chapterSelect');
+      const chapters = getChapters();
+      sel.innerHTML = '';
+      if (chapters.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '— нет глав —';
+        sel.appendChild(opt);
+        sel.disabled = true;
+        return;
+      }
+      chapters.forEach((ch, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = ch.name;
+        sel.appendChild(opt);
+      });
+      sel.disabled = false;
+      sel.value = '0';
+    }
+
+    function updateModeUI() {
+      document.getElementById('modeWhite').classList.toggle('active', currentMode === 'white');
+      document.getElementById('modeBlack').classList.toggle('active', currentMode === 'black');
+      const modeLabel = currentMode === 'white' ? 'за белых' : 'за чёрных';
+      document.getElementById('modeHint').textContent = '(добавляется в базу: ' + modeLabel + ')';
+      const isWhite = currentMode === 'white';
+      document.getElementById('topSide').textContent = isWhite ? 'чёрные' : 'белые';
+      document.getElementById('bottomSide').textContent = isWhite ? 'белые' : 'чёрные';
+    }
+
+    function startChapter(index) {
+      const chapters = getChapters();
+      if (index >= chapters.length) return;
+      selectedChapterIndex = index;
+      currentTree = chapters[index].tree;
+      currentNode = currentTree;
+      game = new Chess();
+      board.orientation(currentMode === 'white' ? 'white' : 'black');
+      board.position('start', false);
+      updateMovesHistory();
+
+      if (currentMode === 'white') {
+        setStatus('Ваш ход. Вы играете белыми.', 'info');
+      } else {
+        setStatus('Ход соперника (белые)...', 'info');
+        setTimeout(makeOpponentMove, 250);
+      }
+    }
+
+    function onDragStart(source, piece) {
+      if (!currentTree) return false;
+      if (game.game_over()) return false;
+      const myColor = currentMode === 'white' ? 'w' : 'b';
+      if (game.turn() !== myColor) return false;
+      if (piece[0] !== myColor) return false;
+      return true;
+    }
+
+    function onDrop(source, target) {
+      if (!currentTree) return 'snapback';
+      const myColor = currentMode === 'white' ? 'w' : 'b';
+      if (game.turn() !== myColor) return 'snapback';
+
+      const move = game.move({ from: source, to: target, promotion: 'q' });
+      if (move === null) return 'snapback';
+
+      const available = currentNode.children.map(c => c.move);
+      if (!available.includes(move.san)) {
+        game.undo();
+        const list = available.length ? available.join(', ') : '—';
+        setStatus('Неверный ход. Доступные ходы: ' + list, 'error');
+        return 'snapback';
+      }
+
+      currentNode = currentNode.children.find(c => c.move === move.san);
+      // Твой ход — БЕЗ анимации (ты его только что перетащил, фигура уже на месте)
+      board.position(game.fen(), false);
+      updateMovesHistory();
+
+      if (currentNode.children.length === 0) {
+        setStatus('Линия завершена! 🎉 Нажмите «Начать заново».', 'success');
+        return;
+      }
+
+      setTimeout(makeOpponentMove, 150);
+    }
+
+    function makeOpponentMove() {
+      if (!currentNode || currentNode.children.length === 0) return;
+      const children = currentNode.children;
+      const chosen = children[Math.floor(Math.random() * children.length)];
+      const move = game.move(chosen.move);
+      if (move === null) {
+        setStatus('Ошибка в базе: недопустимый ход ' + chosen.move, 'error');
+        return;
+      }
+      currentNode = chosen;
+      // Ход соперника — С анимацией (плавно едет)
+      board.position(game.fen(), true);
+      updateMovesHistory();
+
+      if (currentNode.children.length === 0) {
+        setStatus('Линия завершена! 🎉 Нажмите «Начать заново».', 'success');
+      } else {
+        setStatus('Ваш ход.', 'info');
+      }
+    }
+
+    function restart() {
+      const chapters = getChapters();
+      if (chapters.length === 0) return;
+      startChapter(selectedChapterIndex);
+    }
+
+    // ============ EVENTS ============
+    document.getElementById('modeWhite').addEventListener('click', function () {
+      if (currentMode === 'white') return;
+      currentMode = 'white';
+      updateModeUI();
+      updateChapterSelect();
+      if (chaptersWhite.length > 0) startChapter(0);
+      else setStatus('Нет глав за белых. Вставьте PGN и нажмите «Построить дерево».', 'info');
+    });
+
+    document.getElementById('modeBlack').addEventListener('click', function () {
+      if (currentMode === 'black') return;
+      currentMode = 'black';
+      updateModeUI();
+      updateChapterSelect();
+      if (chaptersBlack.length > 0) startChapter(0);
+      else setStatus('Нет глав за чёрных. Вставьте PGN и нажмите «Построить дерево».', 'info');
+    });
+
+    document.getElementById('parseBtn').addEventListener('click', function () {
+      const pgn = document.getElementById('pgnInput').value.trim();
+      if (!pgn) { setStatus('Вставьте PGN в поле выше.', 'error'); return; }
+      try {
+        const parsed = parsePgn(pgn);
+        if (parsed.length === 0) { setStatus('Не удалось разобрать PGN.', 'error'); return; }
+        const hadBefore = getChapters().length > 0;
+        if (currentMode === 'white') chaptersWhite = chaptersWhite.concat(parsed);
+        else chaptersBlack = chaptersBlack.concat(parsed);
+        updateChapterSelect();
+        if (!hadBefore) startChapter(0);
+        setStatus('Добавлено ' + parsed.length + ' глав. Всего: ' + chaptersWhite.length + ' бел. / ' + chaptersBlack.length + ' чёрн.', 'success');
+      } catch (e) {
+        setStatus('Ошибка разбора: ' + e.message, 'error');
+      }
+    });
+
+    document.getElementById('chapterSelect').addEventListener('change', function () {
+      if (this.value === '') return;
+      startChapter(parseInt(this.value, 10));
+    });
+
+    document.getElementById('restartBtn').addEventListener('click', restart);
+
+    // ============ АВТОЗАГРУЗКА БАЗЫ ============
+    function autoLoadOpenings() {
+      try {
+        if (typeof OPENINGS_WHITE === 'string' && OPENINGS_WHITE.trim()) {
+          chaptersWhite = parsePgn(OPENINGS_WHITE);
+        }
+        if (typeof OPENINGS_BLACK === 'string' && OPENINGS_BLACK.trim()) {
+          chaptersBlack = parsePgn(OPENINGS_BLACK);
+        }
+        updateChapterSelect();
+        if (currentMode === 'white' && chaptersWhite.length > 0) startChapter(0);
+        if (currentMode === 'black' && chaptersBlack.length > 0) startChapter(0);
+        setStatus('База загружена: ' + chaptersWhite.length + ' бел. / ' + chaptersBlack.length + ' чёрн. глав.', 'success');
+      } catch (e) {
+        console.error('Ошибка автозагрузки базы:', e);
+        setStatus('Ошибка автозагрузки базы. Проверьте openings.js.', 'error');
+      }
+    }
+
+    // ============ INIT ============
+    createBoard();
+    updateModeUI();
+    autoLoadOpenings();
+
+    let resizeTimer;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        createBoard();
+        if (currentTree) board.orientation(currentMode === 'white' ? 'white' : 'black');
+      }, 200);
+    });
+  </script>
+</body>
+</html>

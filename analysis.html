@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Анализ партии — Шахматы в Закамске</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #14181c;
+      color: #e8e8e8;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1 { text-align: center; color: #c9a227; font-size: 24px; margin-bottom: 20px; }
+
+    .panel {
+      background: #1f242b;
+      border: 1px solid #2e3640;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #c9a227;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      background: #14181c;
+      color: #fff;
+      border: 1px solid #2e3640;
+      border-radius: 6px;
+      padding: 10px;
+      font-family: "Consolas", monospace;
+      font-size: 13px;
+      resize: vertical;
+      margin-bottom: 10px;
+    }
+
+    select {
+      padding: 8px 12px;
+      background: #14181c;
+      color: #fff;
+      border: 1px solid #2e3640;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      margin-right: 8px;
+    }
+
+    button {
+      padding: 10px 20px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      background: #c9a227;
+      color: #1b2a27;
+      border: none;
+      font-weight: 700;
+      transition: background 0.2s;
+      margin-right: 8px;
+    }
+    button:hover { background: #e0c05a; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.cancel { background: #ff6b6b; color: #fff; }
+    button.cancel:hover { background: #ff5252; }
+
+    #status {
+      margin-top: 10px;
+      font-size: 14px;
+      min-height: 22px;
+      color: #e8e8e8;
+    }
+    #status.error { color: #ff6b6b; }
+    #status.success { color: #6bcf7f; }
+    #status.info { color: #e0c05a; }
+
+    #progress {
+      margin-top: 6px;
+      font-size: 13px;
+      color: #8a9b98;
+      min-height: 18px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: #8a9b98;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #8a9b98;
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    #resultsPanel { display: none; }
+
+    .summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #2e3640;
+    }
+    .summary-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #e8e8e8;
+      padding: 4px 10px;
+      background: #14181c;
+      border-radius: 6px;
+    }
+    .summary-count {
+      font-weight: 700;
+      font-family: Consolas, monospace;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 8px;
+      color: #c9a227;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      border-bottom: 2px solid #2e3640;
+      font-weight: 600;
+    }
+
+    td {
+      padding: 10px 8px;
+      border-bottom: 1px solid #2e3640;
+      vertical-align: middle;
+    }
+
+    tr:hover { background: #262d35; }
+
+    .move-num { color: #8a9b98; width: 40px; font-family: Consolas, monospace; }
+    .move-san { font-weight: 700; font-family: Consolas, monospace; font-size: 15px; width: 90px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge.best { background: #1b5e20; color: #a5d6a7; }
+    .badge.brilliant { background: #00695c; color: #80cbc4; }
+    .badge.excellent { background: #2e7d32; color: #c8e6c9; }
+    .badge.good { background: #388e3c; color: #c8e6c9; }
+    .badge.inaccuracy { background: #f57f17; color: #fff9c4; }
+    .badge.mistake { background: #e65100; color: #ffe0b2; }
+    .badge.blunder { background: #b71c1c; color: #ffcdd2; }
+
+    .eval { font-family: Consolas, monospace; font-size: 13px; white-space: nowrap; }
+    .eval.pos { color: #a5d6a7; }
+    .eval.neg { color: #ffab91; }
+    .eval .delta { font-size: 11px; color: #8a9b98; display: block; margin-top: 2px; }
+
+    .best-move { font-family: Consolas, monospace; color: #e0c05a; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>♞ Анализ партии (Stockfish)</h1>
+
+    <div class="panel">
+      <label for="pgn">Партия (PGN или ходы)</label>
+      <textarea id="pgn" placeholder="Вставьте партию сюда.
+
+Пример:
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7
+
+Или полный PGN с заголовками:
+[Event &quot;...&quot;]
+[White &quot;...&quot;]
+1. e4 e5 2. Nf3 ..."></textarea>
+
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <select id="depthSelect" title="Глубина анализа">
+          <option value="10">Быстро (depth 10)</option>
+          <option value="12" selected>Средне (depth 12)</option>
+          <option value="15">Точно (depth 15)</option>
+        </select>
+        <button id="analyzeBtn">Анализировать</button>
+        <button id="cancelBtn" class="cancel" style="display:none">Отменить</button>
+      </div>
+
+      <div id="status"></div>
+      <div id="progress"></div>
+
+      <div class="legend">
+        <div class="legend-item"><span class="badge best">★ Лучший</span></div>
+        <div class="legend-item"><span class="badge brilliant">💎 Бриллиант</span></div>
+        <div class="legend-item"><span class="badge excellent">✓ Отличный</span></div>
+        <div class="legend-item"><span class="badge good">✓ Хороший</span></div>
+        <div class="legend-item"><span class="badge inaccuracy">?! Неточность</span></div>
+        <div class="legend-item"><span class="badge mistake">? Ошибка</span></div>
+        <div class="legend-item"><span class="badge blunder">?? Зевок</span></div>
+      </div>
+      <div class="hint">
+        Анализ занимает ~30–120 секунд в зависимости от длины партии и глубины.
+        Не закрывайте вкладку. Движок Stockfish загружается с CDN (~2 МБ, при первом запуске).
+      </div>
+    </div>
+
+    <div class="panel" id="resultsPanel">
+      <div class="summary" id="summary"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Ход</th>
+            <th>Оценка</th>
+            <th>Класс</th>
+            <th>Лучший ход</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script>
+    // ============ ДВИЖОК ============
+    const SF_URL = 'https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js';
+
+    let engine = null;
+    let cancelRequested = false;
+
+    async function initEngine() {
+      if (engine) return;
+      engine = new Worker(SF_URL);
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          reject(new Error('Движок не отвечает (таймаут 25 сек). Проверьте интернет или смените URL движка.'));
+        }, 25000);
+        const handler = (e) => {
+          if (e.data === 'uciok') {
+            clearTimeout(timeout);
+            engine.removeEventListener('message', handler);
+            resolve();
+          }
+        };
+        engine.addEventListener('message', handler);
+        engine.addEventListener('error', () => {
+          clearTimeout(timeout);
+          reject(new Error('Не удалось загрузить Stockfish. Проверьте интернет.'));
+        });
+        engine.postMessage('uci');
+      });
+    }
+
+    function analyzePosition(fen, depth) {
+      return new Promise((resolve) => {
+        let score = null;
+        let mate = null;
+        let lastDepth = 0;
+        let bestMove = null;
+
+        const handler = (e) => {
+          const line = e.data;
+          if (typeof line !== 'string') return;
+
+          if (line.startsWith('info')) {
+            const dMatch = line.match(/depth (\d+)/);
+            const cpMatch = line.match(/score cp (-?\d+)/);
+            const mateMatch = line.match(/score mate (-?\d+)/);
+            if (dMatch) lastDepth = parseInt(dMatch[1], 10);
+            if (cpMatch) { score = parseInt(cpMatch[1], 10); mate = null; }
+            if (mateMatch) { mate = parseInt(mateMatch[1], 10); score = null; }
+          }
+
+          if (line.startsWith('bestmove')) {
+            const parts = line.split(' ');
+            bestMove = parts[1];
+            engine.removeEventListener('message', handler);
+            resolve({ score, mate, bestMove, depth: lastDepth });
+          }
+        };
+
+        engine.addEventListener('message', handler);
+        engine.postMessage(`position fen ${fen}`);
+        engine.postMessage(`go depth ${depth}`);
+      });
+    }
+
+    // ============ КЛАССИФИКАЦИЯ ============
+    function evalToCp(result) {
+      if (result.mate !== null && result.mate !== undefined) {
+        const magnitude = 30000 - Math.abs(result.mate) * 100;
+        return result.mate > 0 ? magnitude : -magnitude;
+      }
+      return result.score || 0;
+    }
+
+    function classify(isBest, loss, brilliant) {
+      if (brilliant) return 'brilliant';
+      if (isBest && loss <= 10) return 'best';
+      if (loss <= 25) return 'excellent';
+      if (loss <= 50) return 'good';
+      if (loss <= 100) return 'inaccuracy';
+      if (loss <= 250) return 'mistake';
+      return 'blunder';
+    }
+
+    function isBrilliant(beforeAnalysis, afterAnalysis, move, replayAfter, mover) {
+      // Лучший ход + жертва + позиция остаётся хорошей
+      if (!move || move.san !== beforeAnalysis.bestMove) return false;
+
+      // Ход должен быть не пешкой
+      const pieceAfter = replayAfter.get(move.to);
+      if (!pieceAfter || pieceAfter.type === 'p') return false;
+
+      // Соперник может взять эту фигуру
+      const opponentMoves = replayAfter.moves({ verbose: true });
+      const canCapture = opponentMoves.some(m => m.to === move.to && m.captured);
+      if (!canCapture) return false;
+
+      // До хода — не выигрышная позиция (было неясно)
+      const beforeEval = evalToCp(beforeAnalysis);
+      const beforeFromMover = mover === 'w' ? beforeEval : -beforeEval;
+      if (beforeFromMover > 150) return false;
+
+      // После хода — выигрышная позиция
+      const afterEval = evalToCp(afterAnalysis);
+      const afterFromMover = mover === 'w' ? -afterEval : afterEval;
+      if (afterFromMover < 100) return false;
+
+      return true;
+    }
+
+    // ============ РАЗБОР ПАРТИИ ============
+    function parseGame(input) {
+      const game = new Chess();
+
+      // Пробуем как PGN
+      try {
+        game.load_pgn(input);
+        if (game.history().length > 0) {
+          return game;
+        }
+      } catch (e) { /* ignore */ }
+
+      // Fallback — ручной разбор
+      const clean = input
+        .replace(/\[[^\]]+\]/g, ' ')
+        .replace(/\{[^}]*\}/g, ' ')
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\[%[^\]]*\]/g, ' ')
+        .replace(/\$\d+/g, ' ')
+        .replace(/\d+\.+/g, ' ')
+        .replace(/\.\.\./g, ' ')
+        .replace(/[!?]+/g, '')
+        .replace(/\*|1-0|0-1|1\/2-1\/2/g, ' ');
+
+      const tokens = clean.split(/\s+/).filter(t => t);
+      for (const t of tokens) {
+        try { game.move(t); } catch (e) { /* skip */ }
+      }
+      return game;
+    }
+
+    // ============ АНАЛИЗ ПАРТИИ ============
+    async function analyzeGame(input, depth) {
+      const game = parseGame(input);
+      const history = game.history({ verbose: true });
+
+      if (history.length === 0) {
+        throw new Error('Не удалось разобрать партию. Проверьте, что ходы записаны правильно (например: 1. e4 e5 2. Nf3 Nc6).');
+      }
+
+      // Собираем все позиции (N+1 штук)
+      const positions = [new Chess().fen()];
+      const replay = new Chess();
+      for (const m of history) {
+        replay.move(m.san);
+        positions.push(replay.fen());
+      }
+
+      // Анализируем каждую позицию один раз
+      const analyses = [];
+      for (let i = 0; i < positions.length; i++) {
+        if (cancelRequested) return [];
+
+        setProgress(`Анализ позиции ${i + 1} из ${positions.length}...`);
+        const a = await analyzePosition(positions[i], depth);
+        analyses.push(a);
+      }
+
+      if (cancelRequested) return [];
+
+      // Классифицируем ходы
+      const results = [];
+      const replay2 = new Chess();
+
+      for (let i = 0; i < history.length; i++) {
+        const move = history[i];
+        const mover = i % 2 === 0 ? 'w' : 'b';
+        const beforeAnalysis = analyses[i];
+        const afterAnalysis = analyses[i + 1];
+
+        if (!beforeAnalysis || !afterAnalysis) break;
+
+        const beforeEvalCp = evalToCp(beforeAnalysis);       // от лица ходящего
+        const afterEvalCp = evalToCp(afterAnalysis);         // от лица соперника
+        const afterFromMover = -afterEvalCp;                 // от лица ходящего
+
+        const rawLoss = beforeEvalCp - afterFromMover;
+        const loss = Math.max(0, rawLoss);
+
+        // Воспроизводим ход, чтобы проверить "бриллиант"
+        replay2.move(move.san);
+        const afterGame = replay2;
+
+        // Лучший ход движка в SAN
+        let bestMoveSAN = beforeAnalysis.bestMove;
+        if (beforeAnalysis.bestMove && beforeAnalysis.bestMove.length >= 4) {
+          try {
+            const tempGame = new Chess(positions[i]);
+            const m = tempGame.move({
+              from: beforeAnalysis.bestMove.substring(0, 2),
+              to: beforeAnalysis.bestMove.substring(2, 4),
+              promotion: 'q'
+            });
+            if (m) bestMoveSAN = m.san;
+          } catch (e) { /* keep UCI */ }
+        }
+
+        const isBest = move.san === bestMoveSAN;
+        const brilliant = isBest && isBrilliant(beforeAnalysis, afterAnalysis, move, afterGame, mover);
+        const classification = classify(isBest, loss, brilliant);
+
+        // Eval для отображения (от лица белых — как принято в шахматах)
+        const evalForDisplay = mover === 'w' ? afterFromMover : -afterFromMover;
+
+        results.push({
+          moveNumber: Math.floor(i / 2) + 1,
+          move: move.san,
+          mover,
+          classification,
+          loss,
+          evalForDisplay,
+          bestMove: bestMoveSAN
+        });
+      }
+
+      return results;
+    }
+
+    // ============ UI ============
+    function setStatus(text, type) {
+      const el = document.getElementById('status');
+      el.textContent = text;
+      el.className = type || '';
+    }
+
+    function setProgress(text) {
+      document.getElementById('progress').textContent = text || '';
+    }
+
+    function formatEval(cp) {
+      if (Math.abs(cp) > 10000) {
+        return cp > 0 ? 'Мат (выигрыш)' : 'Мат (проигрыш)';
+      }
+      const pawns = cp / 100;
+      return (pawns >= 0 ? '+' : '') + pawns.toFixed(2);
+    }
+
+    function formatLoss(cp) {
+      const pawns = cp / 100;
+      if (pawns < 0.05) return '—';
+      return '−' + pawns.toFixed(2);
+    }
+
+    const LABELS = {
+      best: '★ Лучший',
+      brilliant: '💎 Бриллиант',
+      excellent: '✓ Отличный',
+      good: '✓ Хороший',
+      inaccuracy: '?! Неточность',
+      mistake: '? Ошибка',
+      blunder: '?? Зевок'
+    };
+
+    function renderResults(results) {
+      const tbody = document.getElementById('resultsBody');
+      tbody.innerHTML = '';
+
+      // Статистика
+      const stats = { best: 0, brilliant: 0, excellent: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 };
+      for (const r of results) stats[r.classification]++;
+
+      const summary = document.getElementById('summary');
+      summary.innerHTML = '';
+      for (const [key, count] of Object.entries(stats)) {
+        if (count === 0) continue;
+        const item = document.createElement('div');
+        item.className = 'summary-item';
+        item.innerHTML = `<span class="badge ${key}">${LABELS[key]}</span><span class="summary-count">${count}</span>`;
+        summary.appendChild(item);
+      }
+
+      // Строки
+      for (const r of results) {
+        const tr = document.createElement('tr');
+
+        const numCell = document.createElement('td');
+        numCell.className = 'move-num';
+        numCell.textContent = r.moveNumber + (r.mover === 'w' ? '.' : '…');
+        tr.appendChild(numCell);
+
+        const moveCell = document.createElement('td');
+        moveCell.className = 'move-san';
+        moveCell.textContent = r.move;
+        tr.appendChild(moveCell);
+
+        const evalCell = document.createElement('td');
+        evalCell.className = 'eval ' + (r.evalForDisplay >= 0 ? 'pos' : 'neg');
+        evalCell.innerHTML = formatEval(r.evalForDisplay) +
+          '<span class="delta">потеря: ' + formatLoss(r.loss) + '</span>';
+        tr.appendChild(evalCell);
+
+        const classCell = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + r.classification;
+        badge.textContent = LABELS[r.classification];
+        classCell.appendChild(badge);
+        tr.appendChild(classCell);
+
+        const bestCell = document.createElement('td');
+        bestCell.className = 'best-move';
+        bestCell.textContent = r.classification === 'best' ? '—' : r.bestMove;
+        tr.appendChild(bestCell);
+
+        tbody.appendChild(tr);
+      }
+
+      document.getElementById('resultsPanel').style.display = 'block';
+    }
+
+    // ============ ОБРАБОТЧИКИ ============
+    document.getElementById('analyzeBtn').addEventListener('click', async function () {
+      const pgn = document.getElementById('pgn').value.trim();
+      if (!pgn) {
+        setStatus('Вставьте партию в поле выше.', 'error');
+        return;
+      }
+
+      const depth = parseInt(document.getElementById('depthSelect').value, 10);
+
+      document.getElementById('analyzeBtn').disabled = true;
+      document.getElementById('cancelBtn').style.display = 'inline-block';
+      document.getElementById('resultsPanel').style.display = 'none';
+      cancelRequested = false;
+
+      try {
+        setStatus('Загружаем движок Stockfish...', 'info');
+        await initEngine();
+
+        setStatus('Анализируем...', 'info');
+        const results = await analyzeGame(pgn, depth);
+
+        if (cancelRequested) {
+          setStatus('Анализ отменён.', 'error');
+        } else if (results.length === 0) {
+          setStatus('Не удалось проанализировать партию.', 'error');
+        } else {
+          renderResults(results);
+          setStatus('Готово! Проанализировано ходов: ' + results.length, 'success');
+        }
+      } catch (e) {
+        setStatus('Ошибка: ' + e.message, 'error');
+      } finally {
+        document.getElementById('analyzeBtn').disabled = false;
+        document.getElementById('cancelBtn').style.display = 'none';
+        setProgress('');
+      }
+    });
+
+    document.getElementById('cancelBtn').addEventListener('click', function () {
+      cancelRequested = true;
+      setStatus('Отмена...', 'error');
+    });
+  </script>
+</body>
+</html>
