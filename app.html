@@ -30,10 +30,7 @@
       display: flex; justify-content: center; align-items: flex-start;
       gap: 16px; padding: 16px; width: 100%;
     }
-    .board-area {
-      display: flex; flex-direction: column; gap: 6px;
-      flex-shrink: 0; position: relative;
-    }
+    .board-area { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
     .player-bar {
       display: flex; align-items: center; justify-content: space-between;
       padding: 4px 12px; background: #1f242b; border-radius: 6px; font-size: 13px;
@@ -47,6 +44,26 @@
     #board .white-1e1d7, #board-an .white-1e1d7 { background-color: #EBECD0 !important; }
     #board .black-3c85d, #board-an .black-3c85d { background-color: #779556 !important; }
     #board .square-55d63, #board-an .square-55d63 { border: none !important; }
+
+    .board-wrap-analysis { position: relative; display: inline-block; }
+    #arrow-overlay { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 5; }
+
+    /* Бейдж классификации на клетке */
+    .board-badge {
+      position: absolute; z-index: 15;
+      width: 32px; height: 32px; border-radius: 50%;
+      display: none; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 700; font-family: Arial, sans-serif;
+      pointer-events: none;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    }
+    .board-badge.best { background: #1b5e20; color: #c8e6c9; }
+    .board-badge.brilliant { background: #00695c; color: #80cbc4; }
+    .board-badge.excellent { background: #2e7d32; color: #c8e6c9; }
+    .board-badge.good { background: #388e3c; color: #c8e6c9; }
+    .board-badge.inaccuracy { background: #f57f17; color: #fff9c4; }
+    .board-badge.mistake { background: #e65100; color: #ffe0b2; }
+    .board-badge.blunder { background: #b71c1c; color: #ffcdd2; }
 
     .controls {
       width: 360px; flex-shrink: 0;
@@ -84,6 +101,10 @@
     button:disabled { opacity: 0.4; cursor: not-allowed; }
     button.cancel { background: #ff6b6b; color: #fff; }
     button.cancel:hover { background: #ff5252; }
+    button.nav-btn { background: #2e3640; color: #e8e8e8; padding: 8px 14px; font-size: 13px; }
+    button.nav-btn:hover:not(:disabled) { background: #3a4450; }
+    button.new-btn { background: #4a7d4a; color: #fff; }
+    button.new-btn:hover { background: #5a9d5a; }
     textarea {
       width: 100%; min-height: 80px; background: #14181c; color: #fff;
       border: 1px solid #2e3640; border-radius: 6px; padding: 8px;
@@ -102,7 +123,7 @@
       word-break: break-word; line-height: 1.5; min-height: 22px;
     }
 
-    .moves-list { max-height: 320px; overflow-y: auto; font-family: Consolas, monospace; font-size: 13px; }
+    .moves-list { max-height: 300px; overflow-y: auto; font-family: Consolas, monospace; font-size: 13px; }
     .move-row {
       display: flex; align-items: center; gap: 6px;
       padding: 5px 8px; border-radius: 4px; cursor: pointer;
@@ -125,21 +146,6 @@
     .badge.mistake { background: #e65100; color: #ffe0b2; }
     .badge.blunder { background: #b71c1c; color: #ffcdd2; }
 
-    #board-badge {
-      position: absolute; top: 60px; right: 20px;
-      width: 60px; height: 60px; border-radius: 50%;
-      display: none; align-items: center; justify-content: center;
-      font-size: 28px; font-weight: 700; z-index: 20;
-      pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,0.6);
-    }
-    #board-badge.best { background: #1b5e20; color: #a5d6a7; }
-    #board-badge.brilliant { background: #00695c; color: #80cbc4; }
-    #board-badge.excellent { background: #2e7d32; color: #c8e6c9; }
-    #board-badge.good { background: #388e3c; color: #c8e6c9; }
-    #board-badge.inaccuracy { background: #f57f17; color: #fff9c4; }
-    #board-badge.mistake { background: #e65100; color: #ffe0b2; }
-    #board-badge.blunder { background: #b71c1c; color: #ffcdd2; }
-
     #classification-panel { display: none; }
     #classification-panel .big-badge {
       display: inline-flex; align-items: center; gap: 8px;
@@ -150,9 +156,12 @@
       font-family: Consolas, monospace; font-size: 13px; color: #b9b3a6;
     }
 
-    .engine-status {
-      font-size: 12px; color: #8a9b98; margin-top: 6px;
+    .nav-row {
+      display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      margin-top: 8px;
     }
+
+    .engine-status { font-size: 12px; color: #8a9b98; margin-top: 6px; }
     .engine-status.ready { color: #6bcf7f; }
     .engine-status.loading { color: #e0c05a; }
     .engine-status.error { color: #ff6b6b; }
@@ -172,7 +181,7 @@
     <button class="tab-btn" data-tab="analysis">📊 Анализ партии</button>
   </div>
 
-  <!-- ТРЕНАЖЁР -->
+  <!-- ============ ТРЕНАЖЁР ============ -->
   <div id="trainer" class="tab-content active">
     <div class="app">
       <div class="board-area">
@@ -216,16 +225,19 @@
     </div>
   </div>
 
-  <!-- АНАЛИЗ -->
+  <!-- ============ АНАЛИЗ ============ -->
   <div id="analysis" class="tab-content">
     <div class="app">
       <div class="board-area">
-        <div id="board-badge"></div>
         <div class="player-bar">
           <span class="name">Позиция</span>
           <span class="side" id="an-turn">—</span>
         </div>
-        <div id="board-an"></div>
+        <div class="board-wrap-analysis">
+          <div id="board-an"></div>
+          <svg id="arrow-overlay"></svg>
+          <div id="board-badge" class="board-badge"></div>
+        </div>
         <div class="player-bar">
           <span class="name">Ход</span>
           <span class="side" id="an-move">—</span>
@@ -243,6 +255,7 @@
           </select>
           <button id="an-analyze">Анализировать партию</button>
           <button id="an-cancel" class="cancel" style="display:none">Отменить</button>
+          <button id="an-new" class="new-btn" style="margin-top:8px;">🔄 Новый анализ</button>
           <div id="an-status"></div>
           <div id="an-progress" style="font-size:12px;color:#8a9b98;margin-top:6px;"></div>
           <div id="engine-status" class="engine-status">Движок не загружен</div>
@@ -250,6 +263,12 @@
         <div class="panel" id="classification-panel">
           <div id="an-class-badge" class="big-badge"></div>
           <div id="an-eval-line" class="eval-line"></div>
+          <div class="nav-row">
+            <button id="navStart" class="nav-btn" disabled>⏮ В начало</button>
+            <button id="navPrev" class="nav-btn" disabled>← Назад</button>
+            <button id="navNext" class="nav-btn" disabled>Вперёд →</button>
+            <button id="navEnd" class="nav-btn" disabled>В конец ⏭</button>
+          </div>
         </div>
         <div class="panel" id="moves-panel" style="display:none;">
           <label>Ходы</label>
@@ -276,6 +295,9 @@
           if (tab === 'trainer' && boardTrainer) boardTrainer.resize();
           if (tab === 'analysis' && boardAnalysis) boardAnalysis.resize();
         }, 100);
+        if (tab === 'analysis') {
+          if (!engineReady && !engineLoading) initEngine().catch(() => {});
+        }
       });
     });
 
@@ -287,7 +309,9 @@
       return Math.max(360, Math.floor(Math.min(vw - panelW - gapsPadding, vh - 100, 1000)));
     }
 
-    // ============ ТРЕНАЖЁР ============
+    // ============================================================
+    // ТРЕНАЖЁР
+    // ============================================================
     let boardTrainer = null;
     let gameTrainer = new Chess();
     let chaptersWhite = [], chaptersBlack = [];
@@ -516,11 +540,15 @@
       } catch (e) { setStatusTrainer('Ошибка автозагрузки: ' + e.message, 'error'); }
     }
 
-    // ============ АНАЛИЗ ============
+    // ============================================================
+    // АНАЛИЗ
+    // ============================================================
     let boardAnalysis = null;
     let gameAnalysis = new Chess();
+    let positionHistory = [new Chess().fen()];
+    let currentPosIndex = 0;
     let moveInfos = [];
-    let currentMoveIndex = -1;
+    let analysisCache = {};
     let isAnalyzingLive = false;
 
     const SF_URL = 'stockfish.js';
@@ -538,7 +566,6 @@
     async function initEngine() {
       if (engineReady) return;
       if (engineLoading) {
-        // ждём, пока загрузится
         return new Promise((resolve, reject) => {
           const check = () => {
             if (engineReady) resolve();
@@ -550,14 +577,14 @@
       }
 
       engineLoading = true;
-      setEngineStatus('Загружаем движок Stockfish...', 'loading');
+      setEngineStatus('Загружаем движок...', 'loading');
 
       try {
         engine = new Worker(SF_URL);
         await new Promise((resolve, reject) => {
           const timeout = setTimeout(() => {
-            reject(new Error('Движок не отвечает (таймаут 25 сек). Возможно, браузер блокирует Worker при file://. Откройте через GitHub Pages или локальный сервер.'));
-          }, 25000);
+            reject(new Error('Движок не отвечает (таймаут 30 сек). Проверьте интернет.'));
+          }, 30000);
           const handler = (e) => {
             if (e.data === 'uciok') {
               clearTimeout(timeout);
@@ -616,13 +643,18 @@
       return result.score || 0;
     }
 
-    function classify(isBest, loss, brilliant) {
+    // ===== КЛАССИФИКАЦИЯ ЧЕРЕЗ ВЕРОЯТНОСТЬ ВЫИГРЫША =====
+    function winProb(cp) {
+      return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+    }
+
+    function classifyByLoss(wpLoss, isBest, brilliant) {
       if (brilliant) return 'brilliant';
-      if (isBest && loss <= 10) return 'best';
-      if (loss <= 25) return 'excellent';
-      if (loss <= 50) return 'good';
-      if (loss <= 100) return 'inaccuracy';
-      if (loss <= 250) return 'mistake';
+      if (isBest && wpLoss < 0.5) return 'best';
+      if (wpLoss < 2) return 'excellent';
+      if (wpLoss < 5) return 'good';
+      if (wpLoss < 10) return 'inaccuracy';
+      if (wpLoss < 20) return 'mistake';
       return 'blunder';
     }
 
@@ -633,12 +665,12 @@
       const opponentMoves = replayAfter.moves({ verbose: true });
       const canCapture = opponentMoves.some(m => m.to === move.to && m.captured);
       if (!canCapture) return false;
-      const beforeEval = evalToCp(beforeAnalysis);
-      const beforeFromMover = mover === 'w' ? beforeEval : -beforeEval;
-      if (beforeFromMover > 150) return false;
-      const afterEval = evalToCp(afterAnalysis);
-      const afterFromMover = mover === 'w' ? -afterEval : afterEval;
-      if (afterFromMover < 100) return false;
+      const beforeWp = winProb(evalToCp(beforeAnalysis));
+      const afterWp = winProb(evalToCp(afterAnalysis));
+      const beforeFromMover = mover === 'w' ? beforeWp : 100 - beforeWp;
+      const afterFromMover = mover === 'w' ? afterWp : 100 - afterWp;
+      if (beforeFromMover > 65) return false;
+      if (afterFromMover < 60) return false;
       return true;
     }
 
@@ -677,6 +709,12 @@
         pieceTheme: 'https://lichess1.org/assets/piece/cburnett/{piece}.svg',
         showNotation: true, moveSpeed: 200, snapbackSpeed: 100, snapSpeed: 50
       });
+      const svg = document.getElementById('arrow-overlay');
+      svg.setAttribute('width', size);
+      svg.setAttribute('height', size);
+      svg.style.width = size + 'px';
+      svg.style.height = size + 'px';
+      svg.innerHTML = '';
     }
 
     function onDragStartAnalysis(source, piece) {
@@ -696,138 +734,280 @@
       boardAnalysis.position(gameAnalysis.fen(), false);
       const fenAfter = gameAnalysis.fen();
 
-      // Классификация хода через Stockfish
+      if (currentPosIndex < positionHistory.length - 1) {
+        positionHistory = positionHistory.slice(0, currentPosIndex + 1);
+        moveInfos = moveInfos.slice(0, currentPosIndex);
+        const list = document.getElementById('moves-list');
+        while (list.children.length > moveInfos.length) {
+          list.removeChild(list.lastChild);
+        }
+      }
+      positionHistory.push(fenAfter);
+      currentPosIndex = positionHistory.length - 1;
+
       try {
         if (!engineReady) {
           setAnStatus('Загружаем движок...', 'info');
           await initEngine();
         }
-
         isAnalyzingLive = true;
-        setAnStatus('Анализируем ход...', 'info');
+        setAnStatus('Анализируем ход ' + move.san + '...', 'info');
 
         const depth = parseInt(document.getElementById('an-depth').value, 10);
-        const beforeAnalysis = await analyzePosition(fenBefore, depth);
-        const afterAnalysis = await analyzePosition(fenAfter, depth);
 
-        // Лучший ход движка в SAN
-        let bestMoveSAN = beforeAnalysis.bestMove;
-        if (beforeAnalysis.bestMove && beforeAnalysis.bestMove.length >= 4) {
+        let beforeAnalysis = analysisCache[fenBefore];
+        if (!beforeAnalysis) {
+          beforeAnalysis = await analyzePosition(fenBefore, depth);
+          analysisCache[fenBefore] = beforeAnalysis;
+        }
+
+        let afterAnalysis = analysisCache[fenAfter];
+        if (!afterAnalysis) {
+          afterAnalysis = await analyzePosition(fenAfter, depth);
+          analysisCache[fenAfter] = afterAnalysis;
+        }
+
+        const beforeWp = winProb(evalToCp(beforeAnalysis));
+        const afterWp = winProb(evalToCp(afterAnalysis));
+        const beforeFromMover = mover === 'w' ? beforeWp : 100 - beforeWp;
+        const afterFromMover = mover === 'w' ? afterWp : 100 - afterWp;
+        const wpLoss = Math.max(0, beforeFromMover - afterFromMover);
+
+        let bestMoveUci = beforeAnalysis.bestMove;
+        let bestMoveSan = bestMoveUci;
+        let uciFrom = null, uciTo = null;
+        if (bestMoveUci && bestMoveUci.length >= 4) {
+          uciFrom = bestMoveUci.slice(0, 2);
+          uciTo = bestMoveUci.slice(2, 4);
           try {
             const tempGame = new Chess(fenBefore);
-            const m = tempGame.move({
-              from: beforeAnalysis.bestMove.substring(0, 2),
-              to: beforeAnalysis.bestMove.substring(2, 4),
-              promotion: 'q'
-            });
-            if (m) bestMoveSAN = m.san;
-          } catch (e) { /* keep */ }
+            const m = tempGame.move({ from: uciFrom, to: uciTo, promotion: 'q' });
+            if (m) bestMoveSan = m.san;
+          } catch (e) {}
         }
-        beforeAnalysis.bestMoveSAN = bestMoveSAN;
+        beforeAnalysis.bestMoveSAN = bestMoveSan;
 
-        const beforeCp = evalToCp(beforeAnalysis);
-        const afterCp = evalToCp(afterAnalysis);
-        const afterFromMover = -afterCp;
-        const loss = Math.max(0, (beforeCp - afterFromMover) * (mover === 'w' ? 1 : -1));
-        const isBest = move.san === bestMoveSAN;
+        const isBest = move.san === bestMoveSan;
         const brilliant = isBest && isBrilliant(beforeAnalysis, afterAnalysis, move, gameAnalysis, mover);
-        const classification = classify(isBest, loss, brilliant);
-        const evalForDisplay = mover === 'w' ? afterFromMover : -afterFromMover;
+        const classification = classifyByLoss(wpLoss, isBest, brilliant);
+        const evalForDisplay = mover === 'w' ? evalToCp(afterAnalysis) : -evalToCp(afterAnalysis);
 
         const info = {
           index: moveInfos.length,
           moveNumber: Math.floor(moveInfos.length / 2) + 1,
-          san: move.san,
-          mover,
-          classification,
-          loss,
-          evalForDisplay,
-          bestMove: bestMoveSAN,
-          fenAfter: fenAfter
+          san: move.san, mover, classification,
+          loss: wpLoss, evalForDisplay,
+          bestMove: bestMoveSan, bestMoveUci,
+          uciFrom, uciTo, fenAfter,
+          moveFrom: source, moveTo: target
         };
         moveInfos.push(info);
-        currentMoveIndex = info.index;
+        addMoveRow(info);
+        markSelectedRow(info.index);
 
-        // Обновляем список
-        const list = document.getElementById('moves-list');
-        const row = document.createElement('div');
-        row.className = 'move-row selected';
-        row.dataset.index = info.index;
-        row.innerHTML = '<span class="num">' + info.moveNumber + (info.mover === 'w' ? '.' : '…') + '</span>' +
-                        '<span class="san">' + info.san + '</span>' +
-                        '<span class="badge ' + info.classification + '">' + LABELS[info.classification] + '</span>';
-        row.addEventListener('click', () => goToMove(info.index));
-        list.appendChild(row);
-        list.querySelectorAll('.move-row').forEach((r, i) => r.classList.toggle('selected', i === info.index));
         document.getElementById('moves-panel').style.display = 'block';
 
-        // Показываем классификацию
-        document.getElementById('classification-panel').style.display = 'block';
-        const badge = document.getElementById('an-class-badge');
-        badge.className = 'big-badge ' + info.classification;
-        badge.textContent = LABELS[info.classification];
-        document.getElementById('an-eval-line').textContent =
-          'Оценка: ' + formatEval(info.evalForDisplay) +
-          (info.loss > 10 ? ' · потеря: −' + (info.loss / 100).toFixed(2) : '');
-
-        const b = document.getElementById('board-badge');
-        b.className = info.classification;
-        b.textContent = SHORT_LABELS[info.classification];
-        b.style.display = 'flex';
+        showClassification(info);
+        showBadgeOnSquare(info.moveTo, info.classification);
+        showBestMoveArrow(info.bestMoveUci);
 
         document.getElementById('an-turn').textContent = gameAnalysis.turn() === 'w' ? 'белые' : 'чёрные';
         document.getElementById('an-move').textContent = info.moveNumber + (info.mover === 'w' ? '. ' : '… ') + info.san;
 
-        setAnStatus('Ход ' + info.san + ': ' + LABELS[info.classification], 'success');
+        setAnStatus('Ход ' + move.san + ': ' + LABELS[classification], 'success');
         isAnalyzingLive = false;
+        updateNavButtons();
       } catch (e) {
         isAnalyzingLive = false;
         setAnStatus('Ошибка: ' + e.message, 'error');
       }
     }
 
-    function renderMovesList(results) {
+    function addMoveRow(info) {
       const list = document.getElementById('moves-list');
-      list.innerHTML = '';
-      results.forEach((r, idx) => {
-        const row = document.createElement('div');
-        row.className = 'move-row';
-        row.dataset.index = idx;
-        row.innerHTML = '<span class="num">' + r.moveNumber + (r.mover === 'w' ? '.' : '…') + '</span>' +
-                        '<span class="san">' + r.san + '</span>' +
-                        '<span class="badge ' + r.classification + '">' + LABELS[r.classification] + '</span>';
-        row.addEventListener('click', () => goToMove(idx));
-        list.appendChild(row);
-      });
-      document.getElementById('moves-panel').style.display = 'block';
+      const row = document.createElement('div');
+      row.className = 'move-row';
+      row.dataset.index = info.index;
+      row.innerHTML = '<span class="num">' + info.moveNumber + (info.mover === 'w' ? '.' : '…') + '</span>' +
+                      '<span class="san">' + info.san + '</span>' +
+                      '<span class="badge ' + info.classification + '">' + LABELS[info.classification] + '</span>';
+      row.addEventListener('click', () => goToMove(info.index));
+      list.appendChild(row);
     }
 
-    function goToMove(index) {
-      if (index < 0 || index >= moveInfos.length) return;
-      currentMoveIndex = index;
-      const info = moveInfos[index];
-      gameAnalysis.load(info.fenAfter);
-      boardAnalysis.position(info.fenAfter, true);
+    function markSelectedRow(index) {
       document.querySelectorAll('.move-row').forEach((row, i) => {
         row.classList.toggle('selected', i === index);
       });
+    }
 
+    function showClassification(info) {
       document.getElementById('classification-panel').style.display = 'block';
       const badge = document.getElementById('an-class-badge');
       badge.className = 'big-badge ' + info.classification;
       badge.textContent = LABELS[info.classification];
       document.getElementById('an-eval-line').textContent =
         'Оценка: ' + formatEval(info.evalForDisplay) +
-        (info.loss > 10 ? ' · потеря: −' + (info.loss / 100).toFixed(2) : '');
-
-      const b = document.getElementById('board-badge');
-      b.className = info.classification;
-      b.textContent = SHORT_LABELS[info.classification];
-      b.style.display = 'flex';
-
-      document.getElementById('an-turn').textContent = gameAnalysis.turn() === 'w' ? 'белые' : 'чёрные';
-      document.getElementById('an-move').textContent = info.moveNumber + (info.mover === 'w' ? '. ' : '… ') + info.san;
+        (info.loss > 0.5 ? ' · потеря: ' + info.loss.toFixed(1) + '%' : '');
     }
+
+    function showBadgeOnSquare(square, classification) {
+      const badge = document.getElementById('board-badge');
+      const boardEl = document.getElementById('board-an');
+      if (!boardEl || !square) { badge.style.display = 'none'; return; }
+      const squareEl = boardEl.querySelector('.square-' + square);
+      if (!squareEl) { badge.style.display = 'none'; return; }
+
+      const br = boardEl.getBoundingClientRect();
+      const sr = squareEl.getBoundingClientRect();
+      const sqSize = sr.width;
+
+      badge.textContent = SHORT_LABELS[classification];
+      badge.className = 'board-badge ' + classification;
+      badge.style.display = 'flex';
+      badge.style.width = Math.round(sqSize * 0.42) + 'px';
+      badge.style.height = Math.round(sqSize * 0.42) + 'px';
+      badge.style.fontSize = Math.round(sqSize * 0.22) + 'px';
+      badge.style.top = (sr.top - br.top + 2) + 'px';
+      badge.style.left = (sr.left - br.left + 2) + 'px';
+    }
+
+    function hideBadge() {
+      document.getElementById('board-badge').style.display = 'none';
+    }
+
+    function showBestMoveArrow(bestMoveUci) {
+      const svg = document.getElementById('arrow-overlay');
+      svg.innerHTML = '';
+      if (!bestMoveUci || bestMoveUci.length < 4) return;
+      const fromSq = bestMoveUci.slice(0, 2);
+      const toSq = bestMoveUci.slice(2, 4);
+
+      const boardEl = document.getElementById('board-an');
+      const fromEl = boardEl.querySelector('.square-' + fromSq);
+      const toEl = boardEl.querySelector('.square-' + toSq);
+      if (!fromEl || !toEl) return;
+
+      const br = boardEl.getBoundingClientRect();
+      const fr = fromEl.getBoundingClientRect();
+      const tr = toEl.getBoundingClientRect();
+      const sq = fr.width;
+
+      const fx = fr.left - br.left + fr.width / 2;
+      const fy = fr.top - br.top + fr.height / 2;
+      const tx = tr.left - br.left + tr.width / 2;
+      const ty = tr.top - br.top + tr.height / 2;
+
+      const dx = tx - fx, dy = ty - fy;
+      const len = Math.sqrt(dx * dx + dy * dy);
+      const ux = dx / len, uy = dy / len;
+
+      const pad = sq * 0.32;
+      const x1 = fx + ux * pad;
+      const y1 = fy + uy * pad;
+      const x2 = tx - ux * pad;
+      const y2 = ty - uy * pad;
+
+      const headLen = sq * 0.30;
+      const headWidth = sq * 0.26;
+      const baseX = x2 - ux * headLen;
+      const baseY = y2 - uy * headLen;
+      const p1x = baseX - uy * headWidth / 2;
+      const p1y = baseY + ux * headWidth / 2;
+      const p2x = baseX + uy * headWidth / 2;
+      const p2y = baseY - ux * headWidth / 2;
+
+      const strokeW = Math.max(6, sq * 0.14);
+
+      svg.innerHTML =
+        '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + baseX + '" y2="' + baseY +
+        '" stroke="#1b8c1b" stroke-width="' + strokeW + '" stroke-opacity="0.75" stroke-linecap="round"/>' +
+        '<polygon points="' + p1x + ',' + p1y + ' ' + p2x + ',' + p2y + ' ' + x2 + ',' + y2 +
+        '" fill="#1b8c1b" fill-opacity="0.75"/>';
+    }
+
+    function hideArrow() {
+      document.getElementById('arrow-overlay').innerHTML = '';
+    }
+
+    function updateNavButtons() {
+      document.getElementById('navStart').disabled = currentPosIndex === 0;
+      document.getElementById('navPrev').disabled = currentPosIndex === 0;
+      document.getElementById('navNext').disabled = currentPosIndex >= positionHistory.length - 1;
+      document.getElementById('navEnd').disabled = currentPosIndex >= positionHistory.length - 1;
+    }
+
+    function goToPosition(index) {
+      if (index < 0 || index >= positionHistory.length) return;
+      currentPosIndex = index;
+      const fen = positionHistory[currentPosIndex];
+      gameAnalysis.load(fen);
+      boardAnalysis.position(fen, true);
+
+      if (currentPosIndex === 0) {
+        document.getElementById('classification-panel').style.display = 'none';
+        hideBadge();
+        hideArrow();
+        markSelectedRow(-1);
+        document.getElementById('an-turn').textContent = 'белые';
+        document.getElementById('an-move').textContent = '—';
+      } else {
+        const info = moveInfos[currentPosIndex - 1];
+        if (info) {
+          showClassification(info);
+          showBadgeOnSquare(info.moveTo, info.classification);
+          showBestMoveArrow(info.bestMoveUci);
+          markSelectedRow(info.index);
+          document.getElementById('an-turn').textContent = gameAnalysis.turn() === 'w' ? 'белые' : 'чёрные';
+          document.getElementById('an-move').textContent = info.moveNumber + (info.mover === 'w' ? '. ' : '… ') + info.san;
+        }
+      }
+      updateNavButtons();
+    }
+
+    function goToMove(infoIndex) {
+      goToPosition(infoIndex + 1);
+    }
+
+    document.getElementById('navStart').addEventListener('click', () => goToPosition(0));
+    document.getElementById('navPrev').addEventListener('click', () => goToPosition(Math.max(0, currentPosIndex - 1)));
+    document.getElementById('navNext').addEventListener('click', () => goToPosition(Math.min(positionHistory.length - 1, currentPosIndex + 1)));
+    document.getElementById('navEnd').addEventListener('click', () => goToPosition(positionHistory.length - 1));
+
+    document.addEventListener('keydown', (e) => {
+      if (!document.getElementById('analysis').classList.contains('active')) return;
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goToPosition(Math.max(0, currentPosIndex - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goToPosition(Math.min(positionHistory.length - 1, currentPosIndex + 1));
+      }
+    });
+
+    function newAnalysis() {
+      if (isAnalyzingLive) { setAnStatus('Анализ идёт. Дождитесь окончания.', 'error'); return; }
+      positionHistory = [new Chess().fen()];
+      currentPosIndex = 0;
+      moveInfos = [];
+      analysisCache = {};
+      gameAnalysis = new Chess();
+      boardAnalysis.position('start', false);
+      document.getElementById('moves-list').innerHTML = '';
+      document.getElementById('moves-panel').style.display = 'none';
+      document.getElementById('classification-panel').style.display = 'none';
+      hideBadge();
+      hideArrow();
+      document.getElementById('an-turn').textContent = '—';
+      document.getElementById('an-move').textContent = '—';
+      document.getElementById('an-pgn').value = '';
+      setAnStatus('Готово. Двигайте фигуры или вставьте партию и нажмите «Анализировать».', 'info');
+      setAnProgress('');
+      updateNavButtons();
+    }
+    document.getElementById('an-new').addEventListener('click', newAnalysis);
 
     function parseGame(input) {
       const game = new Chess();
@@ -843,22 +1023,30 @@
       return game;
     }
 
-    async function analyzeGame(input, depth) {
+    async function analyzeFullGame(input, depth) {
       const game = parseGame(input);
       const history = game.history({ verbose: true });
       if (history.length === 0) throw new Error('Не удалось разобрать партию.');
+
+      newAnalysis();
+
       const positions = [new Chess().fen()];
       const replay = new Chess();
       for (const m of history) { replay.move(m.san); positions.push(replay.fen()); }
+
       const analyses = [];
       for (let i = 0; i < positions.length; i++) {
         if (cancelRequested) return [];
         setAnProgress(`Анализ позиции ${i + 1} из ${positions.length}...`);
-        const a = await analyzePosition(positions[i], depth);
+        let a = analysisCache[positions[i]];
+        if (!a) {
+          a = await analyzePosition(positions[i], depth);
+          analysisCache[positions[i]] = a;
+        }
         analyses.push(a);
       }
       if (cancelRequested) return [];
-      const results = [];
+
       const replay2 = new Chess();
       for (let i = 0; i < history.length; i++) {
         const move = history[i];
@@ -866,35 +1054,62 @@
         const beforeAnalysis = analyses[i];
         const afterAnalysis = analyses[i + 1];
         if (!beforeAnalysis || !afterAnalysis) break;
-        const beforeCp = evalToCp(beforeAnalysis);
-        const afterCp = evalToCp(afterAnalysis);
-        const afterFromMover = -afterCp;
-        const loss = Math.max(0, (beforeCp - afterFromMover) * (mover === 'w' ? 1 : -1));
+
+        const beforeWp = winProb(evalToCp(beforeAnalysis));
+        const afterWp = winProb(evalToCp(afterAnalysis));
+        const beforeFromMover = mover === 'w' ? beforeWp : 100 - beforeWp;
+        const afterFromMover = mover === 'w' ? afterWp : 100 - afterWp;
+        const wpLoss = Math.max(0, beforeFromMover - afterFromMover);
+
         replay2.move(move.san);
-        let bestMoveSAN = beforeAnalysis.bestMove;
-        if (beforeAnalysis.bestMove && beforeAnalysis.bestMove.length >= 4) {
+
+        let bestMoveUci = beforeAnalysis.bestMove;
+        let bestMoveSan = bestMoveUci;
+        let uciFrom = null, uciTo = null;
+        if (bestMoveUci && bestMoveUci.length >= 4) {
+          uciFrom = bestMoveUci.slice(0, 2);
+          uciTo = bestMoveUci.slice(2, 4);
           try {
             const tempGame = new Chess(positions[i]);
-            const m = tempGame.move({
-              from: beforeAnalysis.bestMove.substring(0, 2),
-              to: beforeAnalysis.bestMove.substring(2, 4),
-              promotion: 'q'
-            });
-            if (m) bestMoveSAN = m.san;
+            const m = tempGame.move({ from: uciFrom, to: uciTo, promotion: 'q' });
+            if (m) bestMoveSan = m.san;
           } catch (e) {}
         }
-        beforeAnalysis.bestMoveSAN = bestMoveSAN;
-        const isBest = move.san === bestMoveSAN;
+        beforeAnalysis.bestMoveSAN = bestMoveSan;
+
+        const isBest = move.san === bestMoveSan;
         const brilliant = isBest && isBrilliant(beforeAnalysis, afterAnalysis, move, replay2, mover);
-        const classification = classify(isBest, loss, brilliant);
-        const evalForDisplay = mover === 'w' ? afterFromMover : -afterFromMover;
-        results.push({
-          index: i, moveNumber: Math.floor(i / 2) + 1,
-          san: move.san, mover, classification, loss,
-          evalForDisplay, bestMove: bestMoveSAN, fenAfter: positions[i + 1]
-        });
+        const classification = classifyByLoss(wpLoss, isBest, brilliant);
+        const evalForDisplay = mover === 'w' ? evalToCp(afterAnalysis) : -evalToCp(afterAnalysis);
+
+        const info = {
+          index: moveInfos.length,
+          moveNumber: Math.floor(moveInfos.length / 2) + 1,
+          san: move.san, mover, classification,
+          loss: wpLoss, evalForDisplay,
+          bestMove: bestMoveSan, bestMoveUci,
+          uciFrom, uciTo, fenAfter: positions[i + 1],
+          moveFrom: move.from, moveTo: move.to
+        };
+        moveInfos.push(info);
+        positionHistory.push(positions[i + 1]);
+        addMoveRow(info);
       }
-      return results;
+      document.getElementById('moves-panel').style.display = 'block';
+      currentPosIndex = positionHistory.length - 1;
+      gameAnalysis.load(positionHistory[currentPosIndex]);
+      boardAnalysis.position(positionHistory[currentPosIndex], false);
+      if (moveInfos.length > 0) {
+        const lastInfo = moveInfos[moveInfos.length - 1];
+        showClassification(lastInfo);
+        showBadgeOnSquare(lastInfo.moveTo, lastInfo.classification);
+        showBestMoveArrow(lastInfo.bestMoveUci);
+        markSelectedRow(lastInfo.index);
+        document.getElementById('an-turn').textContent = gameAnalysis.turn() === 'w' ? 'белые' : 'чёрные';
+        document.getElementById('an-move').textContent = lastInfo.moveNumber + (lastInfo.mover === 'w' ? '. ' : '… ') + lastInfo.san;
+      }
+      updateNavButtons();
+      return moveInfos;
     }
 
     document.getElementById('an-analyze').addEventListener('click', async function () {
@@ -903,26 +1118,16 @@
       const depth = parseInt(document.getElementById('an-depth').value, 10);
       document.getElementById('an-analyze').disabled = true;
       document.getElementById('an-cancel').style.display = 'inline-block';
-      document.getElementById('moves-panel').style.display = 'none';
-      document.getElementById('classification-panel').style.display = 'none';
-      document.getElementById('board-badge').style.display = 'none';
       cancelRequested = false;
-      moveInfos = [];
-      currentMoveIndex = -1;
 
       try {
-        setAnStatus('Загружаем движок Stockfish...', 'info');
+        setAnStatus('Загружаем движок...', 'info');
         await initEngine();
         setAnStatus('Анализируем партию...', 'info');
-        const results = await analyzeGame(pgn, depth);
+        const results = await analyzeFullGame(pgn, depth);
         if (cancelRequested) setAnStatus('Анализ отменён.', 'error');
-        else if (results.length === 0) setAnStatus('Не удалось проанализировать.', 'error');
-        else {
-          moveInfos = results;
-          renderMovesList(results);
-          goToMove(results.length - 1);
-          setAnStatus('Готово! Ходов: ' + results.length, 'success');
-        }
+        else if (!results || results.length === 0) setAnStatus('Не удалось проанализировать.', 'error');
+        else setAnStatus('Готово! Ходов: ' + results.length, 'success');
       } catch (e) {
         setAnStatus('Ошибка: ' + e.message, 'error');
       } finally {
@@ -942,6 +1147,7 @@
     updateModeUI();
     autoLoadOpenings();
     createBoardAnalysis();
+    updateNavButtons();
 
     let resizeTimer;
     window.addEventListener('resize', function () {
@@ -950,8 +1156,15 @@
         createBoardTrainer();
         if (currentTree) boardTrainer.orientation(currentMode === 'white' ? 'white' : 'black');
         createBoardAnalysis();
-        if (currentMoveIndex >= 0 && moveInfos[currentMoveIndex]) {
-          boardAnalysis.position(moveInfos[currentMoveIndex].fenAfter, false);
+        if (currentPosIndex >= 0 && positionHistory[currentPosIndex]) {
+          boardAnalysis.position(positionHistory[currentPosIndex], false);
+          if (currentPosIndex > 0) {
+            const info = moveInfos[currentPosIndex - 1];
+            if (info) {
+              showBadgeOnSquare(info.moveTo, info.classification);
+              showBestMoveArrow(info.bestMoveUci);
+            }
+          }
         }
       }, 200);
     });
