@@ -48,7 +48,6 @@
     .board-wrap-analysis { position: relative; display: inline-block; }
     #arrow-overlay { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 5; }
 
-    /* Бейдж классификации на клетке */
     .board-badge {
       position: absolute; z-index: 15;
       width: 32px; height: 32px; border-radius: 50%;
@@ -181,7 +180,6 @@
     <button class="tab-btn" data-tab="analysis">📊 Анализ партии</button>
   </div>
 
-  <!-- ============ ТРЕНАЖЁР ============ -->
   <div id="trainer" class="tab-content active">
     <div class="app">
       <div class="board-area">
@@ -225,7 +223,6 @@
     </div>
   </div>
 
-  <!-- ============ АНАЛИЗ ============ -->
   <div id="analysis" class="tab-content">
     <div class="app">
       <div class="board-area">
@@ -249,9 +246,9 @@
           <label>PGN или ходы</label>
           <textarea id="an-pgn" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 ..."></textarea>
           <select id="an-depth">
-            <option value="10">Быстро (depth 10)</option>
-            <option value="12" selected>Средне (depth 12)</option>
-            <option value="15">Точно (depth 15)</option>
+            <option value="12">Быстро (depth 12)</option>
+            <option value="15" selected>Средне (depth 15)</option>
+            <option value="18">Точно (depth 18)</option>
           </select>
           <button id="an-analyze">Анализировать партию</button>
           <button id="an-cancel" class="cancel" style="display:none">Отменить</button>
@@ -301,7 +298,6 @@
       });
     });
 
-    // ============ РАЗМЕР ДОСКИ ============
     function getBoardSize() {
       const vw = window.innerWidth, vh = window.innerHeight;
       if (vw <= 1000) return Math.max(260, Math.floor(Math.min(vw - 16, vh - 100)));
@@ -583,7 +579,7 @@
         engine = new Worker(SF_URL);
         await new Promise((resolve, reject) => {
           const timeout = setTimeout(() => {
-            reject(new Error('Движок не отвечает (таймаут 30 сек). Проверьте интернет.'));
+            reject(new Error('Движок не отвечает (таймаут 30 сек).'));
           }, 30000);
           const handler = (e) => {
             if (e.data === 'uciok') {
@@ -595,7 +591,7 @@
           engine.addEventListener('message', handler);
           engine.addEventListener('error', (e) => {
             clearTimeout(timeout);
-            reject(new Error('Не удалось загрузить Stockfish. Проверьте интернет.'));
+            reject(new Error('Не удалось загрузить Stockfish.'));
           });
           engine.postMessage('uci');
         });
@@ -643,32 +639,53 @@
       return result.score || 0;
     }
 
-    // ===== КЛАССИФИКАЦИЯ ЧЕРЕЗ ВЕРОЯТНОСТЬ ВЫИГРЫША =====
-    function winProb(cp) {
-      return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+    // ==== ПРАВИЛЬНАЯ КОНВЕРТАЦИЯ UCI EVAL В ОЦЕНКУ С ТОЧКИ ЗРЕНИЯ БЕЛЫХ ====
+    // UCI score cp: "+N" значит "сторона, которая ХОДИТ, лучше на N сантипешек".
+    // Если ход чёрных — инвертируем, чтобы получить оценку с точки зрения белых.
+    function evalToCpForWhite(result, turn) {
+      const cp = evalToCp(result);
+      return turn === 'w' ? cp : -cp;
     }
 
-    function classifyByLoss(wpLoss, isBest, brilliant) {
+    function winProbWhite(cpWhite) {
+      // cpWhite — оценка с точки зрения белых. Возвращает % побед белых (0-100)
+      return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cpWhite)) - 1);
+    }
+
+    function classifyByLoss(wpLoss, isBest, brilliant, moveNumber) {
       if (brilliant) return 'brilliant';
       if (isBest && wpLoss < 0.5) return 'best';
-      if (wpLoss < 2) return 'excellent';
-      if (wpLoss < 5) return 'good';
-      if (wpLoss < 10) return 'inaccuracy';
-      if (wpLoss < 20) return 'mistake';
+
+      // Дебютная поблажка: первые 5 ходов — оценки движка нестабильны
+      if (moveNumber <= 5) {
+        if (wpLoss < 1) return 'excellent';
+        if (wpLoss < 3) return 'good';
+        // дальше как обычно, если потеря больше 3%
+      }
+
+      if (wpLoss < 1) return 'excellent';
+      if (wpLoss < 3) return 'good';
+      if (wpLoss < 8) return 'inaccuracy';
+      if (wpLoss < 15) return 'mistake';
       return 'blunder';
     }
 
-    function isBrilliant(beforeAnalysis, afterAnalysis, move, replayAfter, mover) {
+    function isBrilliant(beforeAnalysis, afterAnalysis, move, replayAfter, mover, turnBefore, turnAfter) {
       if (!move || move.san !== beforeAnalysis.bestMoveSAN) return false;
       const pieceAfter = replayAfter.get(move.to);
       if (!pieceAfter || pieceAfter.type === 'p') return false;
       const opponentMoves = replayAfter.moves({ verbose: true });
       const canCapture = opponentMoves.some(m => m.to === move.to && m.captured);
       if (!canCapture) return false;
-      const beforeWp = winProb(evalToCp(beforeAnalysis));
-      const afterWp = winProb(evalToCp(afterAnalysis));
-      const beforeFromMover = mover === 'w' ? beforeWp : 100 - beforeWp;
-      const afterFromMover = mover === 'w' ? afterWp : 100 - afterWp;
+
+      const beforeCpWhite = evalToCpForWhite(beforeAnalysis, turnBefore);
+      const afterCpWhite = evalToCpForWhite(afterAnalysis, turnAfter);
+      const beforeWpWhite = winProbWhite(beforeCpWhite);
+      const afterWpWhite = winProbWhite(afterCpWhite);
+
+      const beforeFromMover = mover === 'w' ? beforeWpWhite : 100 - beforeWpWhite;
+      const afterFromMover = mover === 'w' ? afterWpWhite : 100 - afterWpWhite;
+
       if (beforeFromMover > 65) return false;
       if (afterFromMover < 60) return false;
       return true;
@@ -681,9 +698,9 @@
     function setAnProgress(text) {
       document.getElementById('an-progress').textContent = text || '';
     }
-    function formatEval(cp) {
-      if (Math.abs(cp) > 10000) return cp > 0 ? 'Мат (выигрыш)' : 'Мат (проигрыш)';
-      const pawns = cp / 100;
+    function formatEvalWhite(cpWhite) {
+      if (Math.abs(cpWhite) > 10000) return cpWhite > 0 ? 'Мат (белые)' : 'Мат (чёрные)';
+      const pawns = cpWhite / 100;
       return (pawns >= 0 ? '+' : '') + pawns.toFixed(2);
     }
 
@@ -728,11 +745,13 @@
     async function onDropAnalysis(source, target) {
       if (isAnalyzingLive) return 'snapback';
       const fenBefore = gameAnalysis.fen();
-      const mover = gameAnalysis.turn();
+      const turnBefore = gameAnalysis.turn(); // 'w' или 'b' — чья очередь ДО хода
+      const mover = turnBefore;
       const move = gameAnalysis.move({ from: source, to: target, promotion: 'q' });
       if (move === null) return 'snapback';
       boardAnalysis.position(gameAnalysis.fen(), false);
       const fenAfter = gameAnalysis.fen();
+      const turnAfter = gameAnalysis.turn(); // 'w' или 'b' — чья очередь ПОСЛЕ хода
 
       if (currentPosIndex < positionHistory.length - 1) {
         positionHistory = positionHistory.slice(0, currentPosIndex + 1);
@@ -767,10 +786,17 @@
           analysisCache[fenAfter] = afterAnalysis;
         }
 
-        const beforeWp = winProb(evalToCp(beforeAnalysis));
-        const afterWp = winProb(evalToCp(afterAnalysis));
-        const beforeFromMover = mover === 'w' ? beforeWp : 100 - beforeWp;
-        const afterFromMover = mover === 'w' ? afterWp : 100 - afterWp;
+        // Оценки с точки зрения белых
+        const beforeCpWhite = evalToCpForWhite(beforeAnalysis, turnBefore);
+        const afterCpWhite = evalToCpForWhite(afterAnalysis, turnAfter);
+
+        const beforeWpWhite = winProbWhite(beforeCpWhite);
+        const afterWpWhite = winProbWhite(afterCpWhite);
+
+        // Вероятность выигрыша с точки зрения ходящего
+        const beforeFromMover = mover === 'w' ? beforeWpWhite : 100 - beforeWpWhite;
+        const afterFromMover = mover === 'w' ? afterWpWhite : 100 - afterWpWhite;
+
         const wpLoss = Math.max(0, beforeFromMover - afterFromMover);
 
         let bestMoveUci = beforeAnalysis.bestMove;
@@ -788,15 +814,17 @@
         beforeAnalysis.bestMoveSAN = bestMoveSan;
 
         const isBest = move.san === bestMoveSan;
-        const brilliant = isBest && isBrilliant(beforeAnalysis, afterAnalysis, move, gameAnalysis, mover);
-        const classification = classifyByLoss(wpLoss, isBest, brilliant);
-        const evalForDisplay = mover === 'w' ? evalToCp(afterAnalysis) : -evalToCp(afterAnalysis);
+        const brilliant = isBest && isBrilliant(beforeAnalysis, afterAnalysis, move, gameAnalysis, mover, turnBefore, turnAfter);
+
+        const moveNumber = Math.floor(moveInfos.length / 2) + 1;
+        const classification = classifyByLoss(wpLoss, isBest, brilliant, moveNumber);
 
         const info = {
           index: moveInfos.length,
-          moveNumber: Math.floor(moveInfos.length / 2) + 1,
+          moveNumber: moveNumber,
           san: move.san, mover, classification,
-          loss: wpLoss, evalForDisplay,
+          loss: wpLoss,
+          evalWhite: afterCpWhite,
           bestMove: bestMoveSan, bestMoveUci,
           uciFrom, uciTo, fenAfter,
           moveFrom: source, moveTo: target
@@ -811,7 +839,7 @@
         showBadgeOnSquare(info.moveTo, info.classification);
         showBestMoveArrow(info.bestMoveUci);
 
-        document.getElementById('an-turn').textContent = gameAnalysis.turn() === 'w' ? 'белые' : 'чёрные';
+        document.getElementById('an-turn').textContent = turnAfter === 'w' ? 'белые' : 'чёрные';
         document.getElementById('an-move').textContent = info.moveNumber + (info.mover === 'w' ? '. ' : '… ') + info.san;
 
         setAnStatus('Ход ' + move.san + ': ' + LABELS[classification], 'success');
@@ -846,9 +874,10 @@
       const badge = document.getElementById('an-class-badge');
       badge.className = 'big-badge ' + info.classification;
       badge.textContent = LABELS[info.classification];
+      const evalText = formatEvalWhite(info.evalWhite);
+      const lossText = info.loss > 0.5 ? ' · потеря: ' + info.loss.toFixed(1) + '%' : '';
       document.getElementById('an-eval-line').textContent =
-        'Оценка: ' + formatEval(info.evalForDisplay) +
-        (info.loss > 0.5 ? ' · потеря: ' + info.loss.toFixed(1) + '%' : '');
+        'Оценка (белые): ' + evalText + lossText;
     }
 
     function showBadgeOnSquare(square, classification) {
@@ -1034,6 +1063,7 @@
       const replay = new Chess();
       for (const m of history) { replay.move(m.san); positions.push(replay.fen()); }
 
+      // Анализ всех позиций
       const analyses = [];
       for (let i = 0; i < positions.length; i++) {
         if (cancelRequested) return [];
@@ -1047,7 +1077,7 @@
       }
       if (cancelRequested) return [];
 
-      const replay2 = new Chess();
+      // Классификация ходов
       for (let i = 0; i < history.length; i++) {
         const move = history[i];
         const mover = i % 2 === 0 ? 'w' : 'b';
@@ -1055,13 +1085,18 @@
         const afterAnalysis = analyses[i + 1];
         if (!beforeAnalysis || !afterAnalysis) break;
 
-        const beforeWp = winProb(evalToCp(beforeAnalysis));
-        const afterWp = winProb(evalToCp(afterAnalysis));
-        const beforeFromMover = mover === 'w' ? beforeWp : 100 - beforeWp;
-        const afterFromMover = mover === 'w' ? afterWp : 100 - afterWp;
-        const wpLoss = Math.max(0, beforeFromMover - afterFromMover);
+        // turnBefore / turnAfter — из FEN
+        const turnBefore = positions[i].split(' ')[1];
+        const turnAfter = positions[i + 1].split(' ')[1];
 
-        replay2.move(move.san);
+        const beforeCpWhite = evalToCpForWhite(beforeAnalysis, turnBefore);
+        const afterCpWhite = evalToCpForWhite(afterAnalysis, turnAfter);
+        const beforeWpWhite = winProbWhite(beforeCpWhite);
+        const afterWpWhite = winProbWhite(afterCpWhite);
+
+        const beforeFromMover = mover === 'w' ? beforeWpWhite : 100 - beforeWpWhite;
+        const afterFromMover = mover === 'w' ? afterWpWhite : 100 - afterWpWhite;
+        const wpLoss = Math.max(0, beforeFromMover - afterFromMover);
 
         let bestMoveUci = beforeAnalysis.bestMove;
         let bestMoveSan = bestMoveUci;
@@ -1078,15 +1113,21 @@
         beforeAnalysis.bestMoveSAN = bestMoveSan;
 
         const isBest = move.san === bestMoveSan;
-        const brilliant = isBest && isBrilliant(beforeAnalysis, afterAnalysis, move, replay2, mover);
-        const classification = classifyByLoss(wpLoss, isBest, brilliant);
-        const evalForDisplay = mover === 'w' ? evalToCp(afterAnalysis) : -evalToCp(afterAnalysis);
+
+        // для isBrilliant нужно поиграть позицию после хода
+        const tempReplay = new Chess(positions[i]);
+        tempReplay.move(move.san);
+        const brilliant = isBest && isBrilliant(beforeAnalysis, afterAnalysis, move, tempReplay, mover, turnBefore, turnAfter);
+
+        const moveNumber = Math.floor(i / 2) + 1;
+        const classification = classifyByLoss(wpLoss, isBest, brilliant, moveNumber);
 
         const info = {
           index: moveInfos.length,
-          moveNumber: Math.floor(moveInfos.length / 2) + 1,
+          moveNumber: moveNumber,
           san: move.san, mover, classification,
-          loss: wpLoss, evalForDisplay,
+          loss: wpLoss,
+          evalWhite: afterCpWhite,
           bestMove: bestMoveSan, bestMoveUci,
           uciFrom, uciTo, fenAfter: positions[i + 1],
           moveFrom: move.from, moveTo: move.to
@@ -1123,7 +1164,7 @@
       try {
         setAnStatus('Загружаем движок...', 'info');
         await initEngine();
-        setAnStatus('Анализируем партию...', 'info');
+        setAnStatus('Анализируем партию (depth ' + depth + ')...', 'info');
         const results = await analyzeFullGame(pgn, depth);
         if (cancelRequested) setAnStatus('Анализ отменён.', 'error');
         else if (!results || results.length === 0) setAnStatus('Не удалось проанализировать.', 'error');
